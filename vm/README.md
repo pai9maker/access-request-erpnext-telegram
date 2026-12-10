@@ -7,10 +7,16 @@ Ubuntu 22.04.5 (arm64) в UTM на Apple Virtualization: 4 vCPU, 8 ГБ ОЗУ, 
 
 | Действие | Команда |
 | --- | --- |
-| Запустить ВМ (вместе с прокси-помощником) | `./start-vm.sh` |
-| Корректно выключить ВМ | `./stop-vm.sh` |
+| Запустить ВМ, прокси и публичные туннели | `./start-vm.sh` |
+| Погасить туннели, ВМ и прокси | `./stop-vm.sh` |
+| Только публичные туннели (при уже запущенной ВМ) | `./start-tunnel.sh` |
+| Только погасить туннели | `./stop-tunnel.sh` |
 | Зайти по SSH (без пароля, ключ `~/.ssh/id_ed25519`) | `ssh erp-vm` |
 | Пароли и логины | `cat ~/.config/erp-vm/credentials.txt` |
+
+`start-vm.sh` в конце запускает `start-tunnel.sh`, потому что Telegram нужен публичный HTTPS.
+`stop-vm.sh` сначала гасит туннели и только потом выключает ВМ: после остановки не остаётся
+ни одного фонового процесса. Автозапуска при входе в Mac нет.
 
 ## Адреса
 
@@ -18,6 +24,8 @@ Ubuntu 22.04.5 (arm64) в UTM на Apple Virtualization: 4 vCPU, 8 ГБ ОЗУ, 
 | --- | --- | --- |
 | ERPNext 16.62 | http://192.168.64.5 (также `:8080`) | `~/apps/frappe_docker`, compose-проект `erp` |
 | Activepieces 0.94.0 | http://192.168.64.5:8081 | `~/apps/activepieces` |
+| Публичный ERPNext | `$ERP_PUBLIC_URL` из `~/.config/erp-vm/tunnel.env` | Cloudflare quick tunnel |
+| Публичный Activepieces | `$AP_PUBLIC_URL` из того же файла | Cloudflare quick tunnel |
 
 Адрес `192.168.64.5` у ВМ статический (`/etc/netplan/01-erp-vm.yaml`), `192.168.64.1` — это сам Mac.
 
@@ -50,6 +58,27 @@ Mac выходит в интернет через VPN с раздельными 
   (serial) из конфигурации ВМ удалён: если к нему никто не подключён, гостевая
   система на нём зависала, и ВМ переставала грузиться. Для входа в окне UTM:
   логин `ubuntu`, пароль в файле доступов.
+
+## Публичные ссылки и Telegram
+
+Quick tunnel не требует аккаунта Cloudflare, но выдаёт новый адрес при каждом запуске.
+`start-tunnel.sh` пишет текущие адреса в `~/.config/erp-vm/tunnel.env`, обновляет
+`AP_FRONTEND_URL` в `~/apps/activepieces/.env`, `host_name` ERPNext и URL вебхука ERPNext,
+а затем вызывает `sync-integration.sh`.
+
+`sync-integration.sh` делает то, что нельзя забыть руками: выключает и снова включает flow 2
+в Activepieces. При включении trigger сам вызывает `setWebhook` с текущим публичным адресом и
+своим секретным заголовком. Если зарегистрировать вебхук вручную через Bot API, Activepieces
+потеряет секрет и начнёт отбрасывать нажатия («Webhook trigger returned no payloads»).
+
+Проверить, куда сейчас смотрит Telegram:
+
+```bash
+source ~/.config/erp-vm/credentials.txt 2>/dev/null || true
+set -a; . ~/apps/access-demo.env; set +a   # на ВМ
+curl -s -x http://192.168.64.1:3128 \
+  "https://api.telegram.org/bot$TG_BOT_TOKEN/getWebhookInfo" | python3 -m json.tool
+```
 
 ## Если что-то не так
 

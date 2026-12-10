@@ -425,7 +425,17 @@ def ensure_project():
 			number = project["number"]
 			break
 	if number is None:
-		number = int(run("gh", "project", "create", "--owner", OWNER, "--title", PROJECT_TITLE))
+		# `gh project create` prints nothing on some versions; list again instead
+		# of trusting its output.
+		run("gh", "project", "create", "--owner", OWNER, "--title", PROJECT_TITLE)
+		projects = json.loads(
+			run("gh", "project", "list", "--owner", OWNER, "--limit", "50", "--format", "json")
+		)
+		number = next(
+			project["number"]
+			for project in projects["projects"]
+			if project["title"] == PROJECT_TITLE
+		)
 	run("gh", "project", "edit", str(number), "--owner", OWNER, "--visibility", "PUBLIC")
 	try:
 		run("gh", "project", "link", str(number), "--owner", OWNER, "--repo", f"{OWNER}/{REPO}")
@@ -462,10 +472,9 @@ def add_to_project(number, items):
 				"gh", "project", "item-add", str(number),
 				"--owner", OWNER, "--url", item["url"],
 			)
-	run(
-		"gh", "project", "item-list", str(number), "--owner", OWNER,
-		"--limit", "100", "--format", "json",
-	)
+	project_id = json.loads(
+		run("gh", "project", "view", str(number), "--owner", OWNER, "--format", "json")
+	)["id"]
 	# Set Status=Done for every project item created from this repository.
 	current = json.loads(
 		run(
@@ -478,8 +487,8 @@ def add_to_project(number, items):
 		if url not in {item["url"] for item in items}:
 			continue
 		run(
-			"gh", "project", "item-edit", str(number),
-			"--owner", OWNER,
+			"gh", "project", "item-edit",
+			"--project-id", project_id,
 			"--id", entry["id"],
 			"--field-id", status["id"],
 			"--single-select-option-id", done["id"],
