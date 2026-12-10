@@ -1,0 +1,57 @@
+#!/bin/bash
+# Runs on the VM. Re-points the integration at the current public addresses and
+# makes Activepieces register the Telegram webhook again.
+#
+# Why this is needed: a Telegram bot has exactly one webhook, and Activepieces
+# registers it at AP_FRONTEND_URL when the trigger is enabled. Cloudflare quick
+# tunnels get a new hostname on every start, so after restarting the tunnels the
+# trigger must be enabled again or the buttons stop working.
+#
+# Arguments: ERP_PUBLIC_URL in the environment (optional, used for host_name).
+set -euo pipefail
+
+cd "$HOME/apps/access-scripts"
+set -a
+. "$HOME/apps/access-demo.env"
+set +a
+. "$HOME/apps/access-flows.env"
+
+echo "notification flow: $NOTIFICATION_FLOW"
+echo "decision flow:     $DECISION_FLOW"
+
+# 1. ERPNext must call the current notification flow.
+cd "$HOME/apps/frappe_docker"
+docker compose exec -T backend bench --site frontend set-config \
+	access_request_webhook_url "http://192.168.64.5:8081/api/v1/webhooks/$NOTIFICATION_FLOW" </dev/null
+if [ -n "${ERP_PUBLIC_URL:-}" ]; then
+	docker compose exec -T backend bench --site frontend set-config host_name "$ERP_PUBLIC_URL" </dev/null
+fi
+docker compose exec -T backend bench --site frontend clear-cache </dev/null >/dev/null 2>&1 || true
+
+# 2. Disabling and enabling the flow runs the Telegram trigger's onEnable
+#    hook, which calls setWebhook with this Activepieces address and secret.
+cd "$HOME/apps/access-scripts"
+python3 - "$DECISION_FLOW" <<'PY'
+import json
+import sys
+
+import ap_lib
+
+flow_id = sys.argv[1]
+for status in ("DISABLED", "ENABLED"):
+	code, out = ap_lib.call(
+		"POST", f"/flows/{flow_id}", {"type": "CHANGE_STATUS", "request": {"status": status}}
+	)
+	if code >= 400:
+		raise SystemExit(f"{status} -> {code} {json.dumps(out)[:400]}")
+	print(f"flow {status.lower()}")
+PY
+
+# 3. Prove Telegram now points at this flow and that the ERP webhook answers.
+sleep 2
+curl -s -m 20 -x http://192.168.64.1:3128 \
+	"https://api.telegram.org/bot$TG_BOT_TOKEN/getWebhookInfo" |
+	python3 -c 'import json,sys; d=json.load(sys.stdin)["result"]; print("telegram webhook:", d["url"]); print("pending updates: ", d["pending_update_count"])'
+
+code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1/api/method/ping || true)
+echo "erp ping:          $code"

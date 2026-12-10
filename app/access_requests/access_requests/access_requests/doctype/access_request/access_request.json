@@ -1,0 +1,268 @@
+{
+ "actions": [],
+ "autoname": "AR-.YYYY.-.#####",
+ "creation": "2026-12-09 12:32:00.000000",
+ "description": "Заявка на доступ сотрудника к сервисам. Решение принимает руководитель кнопкой в Telegram.",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "section_request",
+  "employee",
+  "employee_name",
+  "department",
+  "column_break_request",
+  "requested_for",
+  "request_date",
+  "needed_from",
+  "needed_until",
+  "section_services",
+  "services",
+  "section_reason",
+  "reason",
+  "section_decision",
+  "status",
+  "approver",
+  "approver_name",
+  "column_break_decision",
+  "decided_at",
+  "decided_by_source",
+  "decision_comment",
+  "section_notification",
+  "telegram_chat_id",
+  "telegram_message_id",
+  "notified_at",
+  "notification_attempts",
+  "notification_error"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_request",
+   "fieldtype": "Section Break",
+   "label": "Заявка"
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Сотрудник",
+   "options": "Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Имя сотрудника",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.department",
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Подразделение",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_request",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "requested_for",
+   "fieldtype": "Link",
+   "label": "Доступ для пользователя",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "request_date",
+   "fieldtype": "Date",
+   "label": "Дата заявки",
+   "read_only": 1
+  },
+  {
+   "fieldname": "needed_from",
+   "fieldtype": "Date",
+   "label": "Нужен с"
+  },
+  {
+   "fieldname": "needed_until",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Нужен до",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_services",
+   "fieldtype": "Section Break",
+   "label": "Состав доступа"
+  },
+  {
+   "fieldname": "services",
+   "fieldtype": "Table",
+   "label": "Сервисы",
+   "options": "Access Request Service",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_reason",
+   "fieldtype": "Section Break",
+   "label": "Обоснование"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Small Text",
+   "label": "Зачем нужен доступ"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_decision",
+   "fieldtype": "Section Break",
+   "label": "Решение и уведомление"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Статус",
+   "no_copy": 1,
+   "options": "Pending\nApproved\nRejected\nExpired\nCancelled",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approver",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Согласующий",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "approver.full_name",
+   "fieldname": "approver_name",
+   "fieldtype": "Data",
+   "label": "Имя согласующего",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_decision",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "decided_at",
+   "fieldtype": "Datetime",
+   "label": "Решение принято",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "decided_by_source",
+   "fieldtype": "Select",
+   "label": "Источник решения",
+   "no_copy": 1,
+   "options": "\nTelegram\nWeb\nAPI\nSystem",
+   "read_only": 1
+  },
+  {
+   "fieldname": "decision_comment",
+   "fieldtype": "Small Text",
+   "label": "Комментарий к решению",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "section_notification",
+   "fieldtype": "Section Break",
+   "label": "Доставка уведомления"
+  },
+  {
+   "fieldname": "telegram_chat_id",
+   "fieldtype": "Data",
+   "label": "Чат Telegram",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "telegram_message_id",
+   "fieldtype": "Data",
+   "label": "Сообщение Telegram",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "notified_at",
+   "fieldtype": "Datetime",
+   "label": "Уведомление отправлено",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "notification_attempts",
+   "fieldtype": "Int",
+   "label": "Попыток отправки",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "notification_error",
+   "fieldtype": "Small Text",
+   "label": "Ошибка отправки",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-12-09 12:32:00.000000",
+ "modified_by": "Administrator",
+ "module": "Access Requests",
+ "name": "Access Request",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Access Approver",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Access Requester",
+   "write": 1
+  }
+ ],
+ "search_fields": "employee,status,approver",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}
