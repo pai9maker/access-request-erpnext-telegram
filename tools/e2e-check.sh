@@ -1,7 +1,7 @@
 #!/bin/bash
 # One-command health check of the public stand and the business rules.
 #
-#   ./tools/e2e-check.sh              # links, 17/17 checks, 8/8 smoke
+#   ./tools/e2e-check.sh              # links, 19/19 checks, 8/8 smoke
 #   ./tools/e2e-check.sh --status AR-2026-00002
 #
 # The Telegram button itself needs a human: after creating a request, press
