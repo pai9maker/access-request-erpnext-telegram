@@ -23,6 +23,12 @@ echo "decision flow:     $DECISION_FLOW"
 cd "$HOME/apps/frappe_docker"
 docker compose exec -T backend bench --site frontend set-config \
 	access_request_webhook_url "http://192.168.64.5:8081/api/v1/webhooks/$NOTIFICATION_FLOW" </dev/null
+# The secret lives in access-demo.env, not in the database; restore it after a
+# database rebuild as well, or every notification is rejected by Activepieces.
+if [ -n "${WEBHOOK_SECRET:-}" ]; then
+	docker compose exec -T backend bench --site frontend set-config \
+		access_request_webhook_secret "$WEBHOOK_SECRET" </dev/null
+fi
 if [ -n "${ERP_PUBLIC_URL:-}" ]; then
 	docker compose exec -T backend bench --site frontend set-config host_name "$ERP_PUBLIC_URL" </dev/null
 fi

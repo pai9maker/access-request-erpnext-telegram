@@ -76,7 +76,7 @@ REMOTE
 
 # Give the container a moment and report what is reachable.
 code="000"
-for _ in $(seq 1 30); do
+for _ in $(seq 1 60); do
   code="$(curl -s -m 8 -o /dev/null -w '%{http_code}' -X POST "$AP_URL/api/v1/authentication/sign-in" \
     -H 'Content-Type: application/json' -d '{}' || true)"
   if [ "$code" = "400" ] || [ "$code" = "200" ]; then
