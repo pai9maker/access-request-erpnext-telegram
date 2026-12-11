@@ -12,9 +12,9 @@
 
 | Что | Ссылка | Учётная запись |
 | --- | --- | --- |
-| ERPNext | https://chapters-eternal-building-bikini.trycloudflare.com | `maria.sidorova@example.com` / `AccessDemo!2026` — согласующий: видит проект с задачами, все заявки и отчёты |
+| ERPNext | https://hawaii-demo-eleven-metallica.trycloudflare.com | `maria.sidorova@example.com` / `AccessDemo!2026` — согласующий: видит проект с задачами, все заявки и отчёты |
 | ERPNext (тестовый сотрудник) | та же | `ivan.petrov@example.com` / `AccessDemo!2026` — заявитель: видит только свои заявки |
-| Activepieces | https://pubmed-gifts-par-gel.trycloudflare.com | `owner@example.com` / `AccessDemo!2026` — оба flow процесса |
+| Activepieces | https://rip-mothers-jose-photograph.trycloudflare.com | `owner@example.com` / `AccessDemo!2026` — оба flow процесса |
 | Telegram-бот | https://t.me/em_erpbot | уведомления и кнопки «Согласовать» / «Отклонить» |
 | Трекер проекта | https://github.com/users/pai9maker/projects/2 | доступ на просмотр, без входа |
 | Репозиторий (сверх требования) | https://github.com/pai9maker/access-request-erpnext-telegram | публичный |
@@ -37,9 +37,12 @@
 
 **Дополнительно**
 
+- Руководитель может создать заявку за сотрудника: тогда согласующим назначается
+  вышестоящий руководитель, а не заявитель (проверка `manager_requester`).
+
 - ВМ Ubuntu 22.04 (UTM) и SSH-доступ — по запросу; стенд пересоздаётся скриптами
   `./vm/start-vm.sh` и `./vm/stop-vm.sh`.
 - Публичные адреса — Cloudflare quick tunnel; при перезапуске стенда они меняются.
   Если ссылка не открылась, сообщите — обновлю адреса.
-- Автоматические проверки: `checks` 17/17, `smoke` 8/8; нештатные сценарии и
+- Автоматические проверки: `checks` 19/19, `smoke` 8/8; нештатные сценарии и
   найденные дефекты описаны в трекере и в `docs/non-happy-cases.md` репозитория.

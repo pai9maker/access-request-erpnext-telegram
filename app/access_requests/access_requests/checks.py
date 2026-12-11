@@ -151,6 +151,23 @@ def inactive_service():
 		frappe.db.commit()
 
 
+@check("requester_for_foreign_employee", "Заявитель не может создать заявку за чужого сотрудника")
+def requester_for_foreign_employee():
+	frappe.set_user("ivan.petrov@example.com")
+	doc = frappe.get_doc(
+		{
+			"doctype": "Access Request",
+			"employee": "HR-EMP-00003",
+			"needed_until": add_days(today(), 3),
+			"reason": "Проверка",
+			"services": [{"service": "Jira", "access_level": "Чтение"}],
+		}
+	)
+	# Frappe may deny the Employee link through User Permissions before our
+	# validate_requester() runs; both are valid refusals.
+	return _expect_error(doc.insert, frappe.ValidationError, frappe.PermissionError)
+
+
 @check("requester_scope", "Заявитель видит только свои заявки")
 def requester_scope():
 	foreign = frappe.get_all(
@@ -171,6 +188,29 @@ def approver_scope():
 	frappe.set_user("maria.sidorova@example.com")
 	names = frappe.get_list("Access Request", pluck="name", limit=50)
 	return f"видит {len(names)} заявок"
+
+
+@check("manager_requester", "Руководитель не согласует собственную заявку за сотрудника")
+def manager_requester():
+	frappe.set_user("maria.sidorova@example.com")
+	doc = frappe.get_doc(
+		{
+			"doctype": "Access Request",
+			"employee": "HR-EMP-00002",
+			"needed_until": add_days(today(), 3),
+			"reason": "Проверка",
+			"services": [{"service": "Jira", "access_level": "Чтение"}],
+		}
+	)
+	try:
+		doc.insert()
+		frappe.db.commit()
+		if doc.approver == "maria.sidorova@example.com":
+			frappe.throw(_("Руководитель стал согласующим по собственной заявке"))
+		return f"заявитель Мария, согласующий {doc.approver}"
+	finally:
+		frappe.set_user("Administrator")
+		_drop(doc)
 
 
 @check("requester_cannot_decide", "Заявитель не может принять решение через API")

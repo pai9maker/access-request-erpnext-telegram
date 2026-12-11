@@ -16,6 +16,7 @@ class AccessRequest(Document):
 		self.validate_period()
 		self.validate_services()
 		self.resolve_targets()
+		self.validate_requester()
 		self.validate_self_approval()
 
 	def before_save(self):
@@ -63,29 +64,79 @@ class AccessRequest(Document):
 			frappe.throw(_("У сотрудника нет учётной записи: доступ некому выдать"))
 
 		if not self.approver:
-			approver = None
-			if employee.reports_to:
-				approver = frappe.db.get_value("Employee", employee.reports_to, "user_id")
-			if not approver:
-				approver = frappe.conf.get("access_request_fallback_approver")
-			if not approver:
-				approver = _first_active_approver()
-			if not approver:
-				frappe.throw(_("У сотрудника нет руководителя, а согласующий не найден"))
-			self.approver = approver
+			self.approver = self._resolve_approver(employee, employee.user_id)
+
+	def _resolve_approver(self, employee, employee_user):
+		"""The approver must be neither the employee nor the requester.
+
+		If the employee's manager created the request (the business case in the
+		assignment), the manager cannot approve their own request: go one level
+		up, then use the configured fallback, then any other active approver.
+		"""
+		owner = self.owner or frappe.session.user
+		candidates = []
+		if employee.reports_to:
+			manager = frappe.db.get_value(
+				"Employee", employee.reports_to, ["user_id", "reports_to"], as_dict=True
+			)
+			if manager:
+				if manager.user_id:
+					candidates.append(manager.user_id)
+				if manager.reports_to:
+					candidates.append(
+						frappe.db.get_value("Employee", manager.reports_to, "user_id")
+					)
+		fallback = frappe.conf.get("access_request_fallback_approver")
+		if fallback:
+			candidates.append(fallback)
+
+		for candidate in candidates:
+			if candidate and candidate not in (owner, employee_user):
+				return candidate
+
+		approver = _first_active_approver(exclude=(owner, employee_user))
+		if approver:
+			return approver
+		frappe.throw(_("Не найден согласующий, отличный от заявителя и сотрудника"))
+
+	def validate_requester(self):
+		"""A requester may ask for themselves or for a subordinate, not for a
+		random employee. Approvers and administrators act as managers/HR."""
+		owner = self.owner or frappe.session.user
+		if owner == "Administrator":
+			return
+		if {"Access Approver", "System Manager"} & set(frappe.get_roles(owner)):
+			return
+		row = frappe.db.get_value(
+			"Employee", self.employee, ["user_id", "reports_to"], as_dict=True
+		)
+		manager_user = (
+			frappe.db.get_value("Employee", row.reports_to, "user_id") if row.reports_to else None
+		)
+		if owner in (row.user_id, manager_user):
+			return
+		frappe.throw(_("Заявку можно создать только для себя или для своего сотрудника"))
 
 	def validate_self_approval(self):
 		employee_user = frappe.db.get_value("Employee", self.employee, "user_id")
 		if employee_user and self.approver == employee_user:
 			frappe.throw(_("Нельзя назначать согласующим самого сотрудника: доступ себе он не утверждает"))
+		if self.approver == (self.owner or frappe.session.user):
+			frappe.throw(_("Заявитель не может быть согласующим по собственной заявке"))
 
 
-def _first_active_approver():
+def _first_active_approver(exclude=()):
+	"""First enabled human approver, excluding the given users."""
+	conditions = ["hr.role = 'Access Approver'", "hr.parenttype = 'User'", "u.enabled = 1"]
+	values = []
+	if exclude:
+		conditions.append("u.name not in ({0})".format(", ".join(["%s"] * len(exclude))))
+		values.extend(exclude)
 	rows = frappe.db.sql(
 		"""select hr.parent from `tabHas Role` hr
 		   join `tabUser` u on u.name = hr.parent
-		   where hr.role = 'Access Approver' and hr.parenttype = 'User'
-		     and u.enabled = 1 and u.name != 'Administrator'
-		   order by u.creation limit 1"""
+		   where {0}
+		   order by u.creation limit 1""".format(" and ".join(conditions)),
+		values,
 	)
 	return rows[0][0] if rows else None

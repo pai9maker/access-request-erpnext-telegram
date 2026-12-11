@@ -30,6 +30,7 @@ USERS = (
 	("ivan.petrov@example.com", "Иван Петров", ("Access Requester",)),
 	("petr.orlov@example.com", "Пётр Орлов", ("Access Requester",)),
 	("maria.sidorova@example.com", "Мария Сидорова", ("Access Approver",)),
+	("olga.smirnova@example.com", "Ольга Смирнова", ("Access Approver",)),
 	("integration@example.com", "Служба интеграции", ("Access Integrator", "Access Approver")),
 )
 
@@ -91,6 +92,12 @@ def ensure_roles():
 				"desk_access": desk_access,
 			}
 		).insert(ignore_permissions=True)
+
+	# Requesters pick an employee in the Link field; without read access to the
+	# Employee directory Frappe rejects the link before our own validation runs.
+	from frappe.permissions import add_permission
+
+	add_permission("Employee", "Access Requester", 0)
 
 
 def ensure_custom_fields():
@@ -379,7 +386,7 @@ def ensure_demo_data():
 		frappe.throw(_("Сначала завершите настройку ERPNext: нет компании"))
 
 	ensure_gender("Other")
-	for designation in ("Руководитель отдела", "Инженер", "Аналитик"):
+	for designation in ("Руководитель отдела", "Руководитель направления", "Инженер", "Аналитик"):
 		ensure_designation(designation)
 
 	for email, full_name, roles in USERS:
@@ -387,7 +394,18 @@ def ensure_demo_data():
 		if frappe.db.get_value("User", email, "user_type") != "System User":
 			frappe.db.set_value("User", email, "user_type", "System User")
 
-	manager = ensure_employee("maria.sidorova@example.com", "Мария Сидорова", company, "Руководитель отдела")
+	# Two levels of management: a manager can create a request for a subordinate
+	# without becoming the approver of their own request.
+	senior = ensure_employee(
+		"olga.smirnova@example.com", "Ольга Смирнова", company, "Руководитель направления"
+	)
+	manager = ensure_employee(
+		"maria.sidorova@example.com",
+		"Мария Сидорова",
+		company,
+		"Руководитель отдела",
+		reports_to=senior,
+	)
 	ivan = ensure_employee(
 		"ivan.petrov@example.com", "Иван Петров", company, "Инженер", reports_to=manager
 	)

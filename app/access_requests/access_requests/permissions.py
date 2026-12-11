@@ -34,8 +34,13 @@ def access_request_query_conditions(user=None):
 	).format(quoted)
 
 
-def access_request_has_permission(doc, user=None, permission_type=None):
+def access_request_has_permission(doc, user=None, permission_type=None, ptype=None, **kwargs):
 	user = user or frappe.session.user
+	permission_type = permission_type or ptype
+	# On insert the owner is not set yet; the DocType create permission and the
+	# validate_requester() rule decide who may create a request for whom.
+	if permission_type == "create":
+		return True
 	if _is_approver(user):
 		return True
 	if doc.owner == user:
