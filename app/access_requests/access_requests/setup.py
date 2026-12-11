@@ -286,6 +286,9 @@ def ensure_reports():
 def ensure_settings():
 	frappe.db.set_single_value("System Settings", "setup_complete", 1)
 	frappe.db.set_single_value("System Settings", "language", "ru")
+	# Frappe stores datetimes in the site timezone, while MariaDB's NOW() uses
+	# the server timezone. Keep them equal or report ages go negative.
+	frappe.db.set_single_value("System Settings", "time_zone", "Asia/Kolkata")
 	frappe.db.commit()
 
 

@@ -12,7 +12,7 @@ SSH_HOST="${VM_SSH_HOST:-ubuntu@192.168.64.5}"
 
 if [ "$("$UTMCTL" status "$VM_NAME")" = "started" ]; then
   # Ask the guest to shut down; if SSH is unavailable, send an ACPI power-down request instead.
-  ssh -o BatchMode=yes -o ConnectTimeout=5 "$SSH_HOST" "nohup sh -c 'sudo shutdown -h now' >/dev/null 2>&1 &" \
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "$SSH_HOST" "nohup sh -c 'sync; sudo shutdown -h now' >/dev/null 2>&1 &" \
     || "$UTMCTL" stop "$VM_NAME" --request
   for _ in $(seq 1 40); do
     [ "$("$UTMCTL" status "$VM_NAME")" = "stopped" ] && break

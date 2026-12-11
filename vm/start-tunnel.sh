@@ -58,6 +58,14 @@ chmod 600 "$ENV_FILE"
 "${SSH_CMD[@]}" "AP_PUBLIC_URL='$AP_URL' bash -s" <<'REMOTE'
 set -euo pipefail
 cd ~/apps/activepieces
+# Guard against a clobbered or unwritable .env: without these keys Activepieces
+# loses its database password and encryption key.
+if ! grep -q '^AP_POSTGRES_PASSWORD=' .env 2>/dev/null; then
+  echo "ERROR: ~/apps/activepieces/.env is missing AP_* settings; restore it from .env.backup" >&2
+  exit 1
+fi
+[ -w .env ] || sudo chown "$(id -u):$(id -g)" .env
+cp .env .env.backup
 if grep -q '^AP_FRONTEND_URL=' .env; then
   sed -i "s#^AP_FRONTEND_URL=.*#AP_FRONTEND_URL=$AP_PUBLIC_URL#" .env
 else

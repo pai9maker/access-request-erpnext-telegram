@@ -23,8 +23,8 @@ if [ "$("$UTMCTL" status "$VM_NAME")" != "started" ]; then
   echo "VM '$VM_NAME' is starting"
 fi
 
-# 3. Wait for SSH (about two minutes).
-for _ in $(seq 1 30); do
+# 3. Wait for SSH (about two minutes; a forced fsck can add a minute).
+for _ in $(seq 1 90); do
   if ssh -o BatchMode=yes -o ConnectTimeout=3 "$SSH_HOST" true 2>/dev/null; then
     echo "VM is up: $SSH_HOST   (from a terminal: ssh erp-vm)"
     echo "  ERPNext       http://192.168.64.5"
@@ -41,5 +41,5 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
-echo "The VM did not answer on SSH within two minutes ($SSH_HOST)." >&2
+echo "The VM did not answer on SSH within 90 seconds ($SSH_HOST)." >&2
 exit 1

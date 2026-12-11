@@ -10,7 +10,7 @@ from frappe import _
 from frappe.utils import now_datetime
 
 MAX_ATTEMPTS = 6
-REQUEST_TIMEOUT = 20
+REQUEST_TIMEOUT = 60
 
 
 def _webhook_secret():
