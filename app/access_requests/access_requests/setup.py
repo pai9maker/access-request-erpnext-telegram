@@ -74,6 +74,7 @@ def install():
 	ensure_workflow()
 	ensure_reports()
 	ensure_workspace()
+	ensure_project()
 	ensure_settings()
 	summary = ensure_demo_data()
 	return summary
@@ -231,6 +232,84 @@ def ensure_workspace():
 			],
 		}
 	).insert(ignore_permissions=True)
+
+
+PROJECT_NAME = "Доступы: автоматизация согласования"
+PROJECT_TASKS = (
+	("Развернуть ERPNext 16 и Activepieces 0.94", "Ubuntu 22.04, Docker, прокси, публичные туннели."),
+	("Спроектировать заявку как объект учёта", "DocType, состав доступа, период, владелец, история."),
+	("Настроить роли и видимость", "Заявитель видит только своё, согласующий — все заявки."),
+	("Настроить уведомление в Telegram", "Синхронный webhook, карточка с двумя кнопками, повтор доставки."),
+	("Реализовать решение одной кнопкой", "Callback, проверка чата и прав, возврат результата в ERPNext."),
+	("Закрыть нештатные сценарии", "17 проверок: сам себе, чужой чат, повторное нажатие, просрочка, отказ диспетчера."),
+	("Настроить отчёты руководителя", "Количество заявок, решения, время до решения."),
+	("Документировать и подготовить сдачу", "README, архитектура, решения, трекер проекта."),
+)
+
+
+def ensure_project():
+	"""A native ERPNext Project with Tasks: the reviewer can see the work plan
+	next to the access requests without leaving ERPNext."""
+	from frappe.permissions import add_permission
+
+	for doctype in ("Project", "Task"):
+		for role in ("Access Approver", "Access Requester"):
+			add_permission(doctype, role, 0)
+
+	existing = frappe.db.exists("Project", {"project_name": PROJECT_NAME})
+	if existing:
+		project = frappe.get_doc("Project", existing)
+	else:
+		project = frappe.get_doc(
+			{
+				"doctype": "Project",
+				"project_name": PROJECT_NAME,
+				"status": "Completed",
+				"priority": "Medium",
+				"company": frappe.db.get_single_value("Global Defaults", "default_company"),
+				"description": "Работа по тестовому заданию «Заявка на доступ».",
+			}
+		).insert(ignore_permissions=True)
+
+	for subject, description in PROJECT_TASKS:
+		if frappe.db.exists("Task", {"project": project.name, "subject": subject}):
+			continue
+		frappe.get_doc(
+			{
+				"doctype": "Task",
+				"project": project.name,
+				"subject": subject,
+				"description": description,
+				"status": "Completed",
+				"priority": "Medium",
+			}
+		).insert(ignore_permissions=True)
+
+	# Show the project on the Access Requests workspace.
+	if frappe.db.exists("Workspace", "Access Requests"):
+		workspace = frappe.get_doc("Workspace", "Access Requests")
+		labels = {link.label for link in workspace.links}
+		if "Проект работ" not in labels:
+			workspace.append(
+				"links",
+				{
+					"type": "Card Break",
+					"label": "Проект",
+					"link_count": 1,
+				},
+			)
+			workspace.append(
+				"links",
+				{
+					"type": "Link",
+					"label": "Проект работ",
+					"link_type": "DocType",
+					"link_to": "Project",
+				},
+			)
+			workspace.save(ignore_permissions=True)
+	frappe.db.commit()
+	return project.name
 
 
 def ensure_module_def():
