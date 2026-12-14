@@ -54,10 +54,21 @@ for status in ("DISABLED", "ENABLED"):
 PY
 
 # 3. Prove Telegram now points at this flow and that the ERP webhook answers.
+#    The proxy and the Telegram API occasionally return an empty body right
+#    after Activepieces is recreated, so retry instead of turning a transient
+#    diagnostic failure into a manual step.
 sleep 2
-curl -s -m 20 -x http://192.168.64.1:3128 \
-	"https://api.telegram.org/bot$TG_BOT_TOKEN/getWebhookInfo" |
-	python3 -c 'import json,sys; d=json.load(sys.stdin)["result"]; print("telegram webhook:", d["url"]); print("pending updates: ", d["pending_update_count"])'
+for attempt in 1 2 3 4 5; do
+	if info="$(curl -s -m 20 -x http://192.168.64.1:3128 \
+		"https://api.telegram.org/bot$TG_BOT_TOKEN/getWebhookInfo")" &&
+		printf '%s' "$info" | python3 -c 'import json,sys; d=json.load(sys.stdin)["result"]; print("telegram webhook:", d["url"]); print("pending updates: ", d["pending_update_count"])'; then
+		break
+	fi
+	if [ "$attempt" = 5 ]; then
+		echo "warning: could not read Telegram webhook info after 5 attempts" >&2
+	fi
+	sleep 3
+done
 
 code=$(curl -s -m 10 -o /dev/null -w '%{http_code}' http://127.0.0.1/api/method/ping || true)
 echo "erp ping:          $code"
