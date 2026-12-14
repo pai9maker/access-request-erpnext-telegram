@@ -235,10 +235,13 @@ def foreign_chat():
 
 @check("status_bypass", "Статус нельзя переписать в обход маршрута согласования")
 def status_bypass():
-	frappe.set_user("ivan.petrov@example.com")
-	doc = frappe.get_doc("Access Request", "AR-2026-00002")
-	doc.status = "Approved"
-	return _expect_error(doc.save, WorkflowPermissionError)
+	doc = _make_request("HR-EMP-00002", ["Jira"], "ivan.petrov@example.com")
+	try:
+		frappe.set_user("ivan.petrov@example.com")
+		doc.status = "Approved"
+		return _expect_error(doc.save, WorkflowPermissionError)
+	finally:
+		_drop(doc)
 
 
 @check("double_decision", "Повторное нажатие не меняет уже принятое решение")

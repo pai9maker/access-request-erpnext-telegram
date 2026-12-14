@@ -116,6 +116,10 @@ def send_notification(docname):
 
 	attempts = (doc.notification_attempts or 0) + 1
 	frappe.db.set_value("Access Request", docname, "notification_attempts", attempts, update_modified=False)
+	# The dispatcher calls mark_notified on the same row while this job is still
+	# waiting for the HTTP response. Without a commit here the attempt counter
+	# keeps a row lock and the callback waits until the flow times out.
+	frappe.db.commit()
 
 	try:
 		import requests

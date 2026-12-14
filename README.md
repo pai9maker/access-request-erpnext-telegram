@@ -81,6 +81,10 @@
   руководитель — для своего подчинённого; это дают и роли, и `validate_requester`.
 * **Заявка не теряется.** Нет chat_id, диспетчер недоступен, Telegram отказал — заявка остаётся
   `Pending`, ошибка и номер попытки видны в документе, повтор — по расписанию и вручную.
+* **В flow нет литеральных секретов.** Токен Telegram-бота — Connection `telegram-bot`;
+  токен вызовов ERPNext и секрет вебхука — зашифрованные project Variables `erp_token` и
+  `webhook_secret`. Шаги содержат только `{{connections[...]}}` / `{{variables[...]}}`,
+  это проверяет `activepieces/check_secrets.py`.
 
 ---
 
@@ -94,6 +98,10 @@ bench --site frontend execute access_requests.smoke.run     # 8/8
 
 # нештатные сценарии: 19 проверок
 bench --site frontend execute access_requests.checks.run    # 19/19
+
+# секреты Activepieces: только ссылки, ни одного литерала в экспорте flow
+set -a; . ~/apps/access-demo.env; set +a
+python3 ~/apps/access-scripts/check_secrets.py              # OK, exit 0
 ```
 
 Что именно проверяется и какие дефекты были найдены — в
@@ -131,7 +139,7 @@ app/access_requests/         кастомное приложение Frappe (bin
     checks.py                нештатные сценарии (19 проверок)
     smoke.py                 счастливый путь (8 проверок)
     setup.py                 роли, DocType'ы, workflow, отчёты, доска, проект с задачами, демо-данные
-activepieces/                сборка обоих flow через API Activepieces
+activepieces/                сборка flow и проверка секретов через API Activepieces
 vm/                          жизненный цикл ВМ, прокси, туннели, синхронизация интеграции
 docs/                        архитектура, решения, нештатные случаи
 ```

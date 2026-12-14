@@ -502,12 +502,31 @@ def ensure_employee(user, first_name, company, designation, reports_to=None):
 	return doc.name
 
 
-def ensure_integrator_keys():
-	from frappe.core.doctype.user.user import generate_keys
+def ensure_integrator_keys(rotate=False):
+	"""Return the integration API key pair.
+
+	`api_secret` is a Password field: the value used for HTTP authentication is
+	the one in `__Auth`, not the copy in the `User` column. Rotating therefore
+	writes both places explicitly, so `get_decrypted_password` and the column
+	always hold the same value. `rotate=True` replaces the key as well, which
+	invalidates the previous `api_key:api_secret` pair immediately.
+	"""
+	from frappe.utils.password import get_decrypted_password, update_password
 
 	email = "integration@example.com"
-	user = frappe.get_doc("User", email)
-	if not user.api_key:
-		generate_keys(email)
-		user.reload()
-	return {"api_key": user.api_key, "api_secret": user.api_secret}
+	key = frappe.db.get_value("User", email, "api_key")
+	if rotate or not key:
+		key = frappe.generate_hash(length=15)
+		secret = frappe.generate_hash(length=15)
+		frappe.db.set_value(
+			"User", email, {"api_key": key, "api_secret": secret}, update_modified=False
+		)
+		update_password("User", email, secret, fieldname="api_secret")
+		frappe.db.commit()
+	secret = get_decrypted_password("User", email, "api_secret", raise_exception=False)
+	return {"api_key": key, "api_secret": secret}
+
+
+def rotate_integrator_keys():
+	"""Explicit rotation entry point for `bench execute`."""
+	return ensure_integrator_keys(rotate=True)

@@ -92,6 +92,17 @@ for _ in $(seq 1 40); do
   sleep 3
 done
 
+# Deploy the current flow builder and secret checker from the repository, then
+# rebuild both flows. This keeps a rotated secret, a fresh Activepieces database
+# or a changed flow definition in sync without any manual step; the new flow ids
+# are written to ~/apps/access-flows.env for sync-integration.sh below.
+REPO_DIR="$(cd "$DIR/.." && pwd)"
+"${SSH_CMD[@]}" 'mkdir -p ~/apps/access-scripts'
+for name in ap_lib.py build_flows.py check_secrets.py; do
+  "${SSH_CMD[@]}" "cat > ~/apps/access-scripts/$name" <"$REPO_DIR/activepieces/$name"
+done
+"${SSH_CMD[@]}" 'cd ~/apps/access-scripts && set -a && . ~/apps/access-demo.env && set +a && python3 build_flows.py'
+
 # Re-point the integration: ERPNext webhook, site URL and the Telegram webhook.
 "${SSH_CMD[@]}" "ERP_PUBLIC_URL='$ERP_URL' bash -s" <"$DIR/sync-integration.sh"
 

@@ -12,9 +12,9 @@
 
 | Что | Ссылка | Учётная запись |
 | --- | --- | --- |
-| ERPNext | https://hawaii-demo-eleven-metallica.trycloudflare.com | `maria.sidorova@example.com` / `AccessDemo!2026` — согласующий: видит проект с задачами, все заявки и отчёты |
+| ERPNext | https://prevention-practices-expired-mining.trycloudflare.com | `maria.sidorova@example.com` / `AccessDemo!2026` — согласующий: видит проект с задачами, все заявки и отчёты |
 | ERPNext (тестовый сотрудник) | та же | `ivan.petrov@example.com` / `AccessDemo!2026` — заявитель: видит только свои заявки |
-| Activepieces | https://rip-mothers-jose-photograph.trycloudflare.com | `owner@example.com` / `AccessDemo!2026` — оба flow процесса |
+| Activepieces | https://broad-functionality-continuity-breakfast.trycloudflare.com | `owner@example.com` — пароль передаётся отдельно, не публикуется |
 | Telegram-бот | https://t.me/em_erpbot | уведомления и кнопки «Согласовать» / «Отклонить» |
 | Трекер проекта | https://github.com/users/pai9maker/projects/2 | доступ на просмотр, без входа |
 | Репозиторий (сверх требования) | https://github.com/pai9maker/access-request-erpnext-telegram | публичный |
@@ -46,3 +46,6 @@
   Если ссылка не открылась, сообщите — обновлю адреса.
 - Автоматические проверки: `checks` 19/19, `smoke` 8/8; нештатные сценарии и
   найденные дефекты описаны в трекере и в `docs/non-happy-cases.md` репозитория.
+- В Activepieces нет литеральных секретов: токен бота хранится в Connection,
+  токен вызовов ERPNext и секрет вебхука — в зашифрованных project Variables;
+  это проверяет `activepieces/check_secrets.py`.

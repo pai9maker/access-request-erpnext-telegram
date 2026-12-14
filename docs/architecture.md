@@ -80,6 +80,30 @@ Activepieces `.env`: `AP_FRONTEND_URL` (публичный адрес), `HTTP_PR
 `NODE_USE_ENV_PROXY=1`, `AP_SANDBOX_PROPAGATED_ENV_VARS` — чтобы HTTP-вызовы piece'ов тоже шли
 через прокси Mac.
 
+## Секреты
+
+В экспорте flow нет ни одного значения секрета: настройки шагов содержат только ссылки.
+
+| Секрет | Было | Стало | Проверка |
+| --- | --- | --- | --- |
+| Токен Telegram-бота | Connection `telegram-bot` (уже корректно) | Connection `telegram-bot`; шаги используют `{{connections['telegram-bot']}}` | `check_secrets.py`, успешные `send_text_message` / `edit_message_text` |
+| Токен `integration@example.com` | литерал в `headers.Authorization` шагов `confirm_delivery` и `decide` | зашифрованная project Variable `erp_token`; заголовок `{{variables['erp_token']}}` | новый токен → `health` 200, старый → 401; `confirm_delivery` и `decide` отвечают 200 |
+| Секрет вебхука ERPNext → AP | литерал в `authFields.headerValue` триггера flow 1 | зашифрованная project Variable `webhook_secret`; `{{variables['webhook_secret']}}` | верный секрет проходит trigger, неверный → 500; `check_secrets.py` |
+
+Почему не всё в Connections: `@activepieces/piece-http` 0.13.5 и `@activepieces/piece-webhook`
+0.2.1 объявляют `auth: None`. Движок Activepieces подставляет `{{connections[...]}}` только
+в поле `auth` шага; ссылка в произвольном заголовке или `authFields` уходит как строка
+(проверено: ERPNext отвечал 401, webhook — «request did not pass the configured header check»).
+Для таких значений Activepieces штатно предоставляет **project Variables**: они хранятся
+зашифрованными, API не отдаёт `value` (как и у Connections), а flow ссылается на них через
+`{{variables['name']}}`. Поэтому Telegram остаётся в Connection, а два секрета без
+connection-auth — в Variables. Это осознанный компромисс, а не литералы в flow.
+
+Скрипт `activepieces/check_secrets.py` читает flow через API и падает, если находит
+значение любого секрета из `~/apps/access-demo.env` или литерал в поле, похожем на
+секретное (`Authorization`, `headerValue`, `password`, `token`, ...). Значения в вывод не
+попадают — только путь и SHA-256-префикс.
+
 ## Отказы и деградация
 
 | Отказ | Поведение |

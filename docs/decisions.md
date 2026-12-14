@@ -113,3 +113,27 @@ Activepieces; в песочницу piece'ов переменные пробра
 
 **Следствие.** Стенд можно показать сразу. Пароль демо-пользователей один и указан в
 сообщении к сдаче; Administrator — отдельно.
+
+## 11. Секреты Activepieces: Connections и project Variables
+
+**Контекст.** Аудит DQ1 нашёл в шагах Activepieces литеральные токен ERPNext и секрет
+вебхука. Их нужно убрать из экспорта flow, но не менять логику, права и API.
+
+**Решение.** Токен Telegram-бота остаётся в Connection `telegram-bot`. Токен
+`integration@example.com` и секрет вебхука перенесены в зашифрованные project Variables
+`erp_token` и `webhook_secret`; flow ссылаются только на
+`{{variables['erp_token']}}` / `{{variables['webhook_secret']}}`. `build_flows.py`
+создаёт/обновляет их по SHA-256-отпечатку, не печатая значение.
+
+**Почему не Connections для всех трёх.** У `piece-http` 0.13.5 и `piece-webhook` 0.2.1
+нет connection-auth (`auth: None`), а движок Activepieces разворачивает
+`{{connections[...]}}` только в поле `auth`. Ссылка в заголовке или `authFields` уходит
+как обычная строка. Variables — штатный зашифрованный store Activepieces для таких
+значений; их `value` не возвращается по API. Альтернатива — кастомный piece, но это
+лишняя зависимость ради того же результата.
+
+**Следствие.** `activepieces/check_secrets.py` проверяет экспорт обоих flow через API и
+падает при любом литерале секрета. Для Telegram-токена Connection остаётся; для двух
+других секретов Connection не создаётся намеренно, чтобы не было второго экземпляра
+того же секрета. Если появится piece с `CUSTOM_AUTH`, Variables можно заменить на
+Connections без изменения процесса.

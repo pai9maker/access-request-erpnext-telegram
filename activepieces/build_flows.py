@@ -23,12 +23,37 @@ WEBHOOK = "@activepieces/piece-webhook"
 HTTP = "@activepieces/piece-http"
 TELEGRAM = "@activepieces/piece-telegram-bot"
 TELEGRAM_CONNECTION = "telegram-bot"
+ERP_VARIABLE = "erp_token"
+WEBHOOK_VARIABLE = "webhook_secret"
 
 ERP = os.environ["ERP_URL"].rstrip("/")
-# The HTTP piece adds Content-Type: application/json itself. Sending it twice makes
-# Werkzeug see "application/json, application/json" and refuse to parse the body.
-ERP_HEADERS = {"Authorization": "token " + os.environ["ERP_TOKEN"]}
 AUTH = "{{connections['" + TELEGRAM_CONNECTION + "']}}"
+ERP_AUTH = "{{variables['" + ERP_VARIABLE + "']}}"
+WEBHOOK_AUTH = "{{variables['" + WEBHOOK_VARIABLE + "']}}"
+
+# Only the Telegram piece declares connection auth, so its bot token is a
+# Connection. `piece-http` and `piece-webhook` declare `auth: None` and the
+# engine resolves `{{connections[...]}}` only in a step's `auth` field; a
+# connection reference placed in a header or trigger authField is sent
+# literally. Their secrets therefore live in project Variables, which
+# Activepieces stores encrypted and returns with `value` hidden:
+#     https://www.activepieces.com/docs/... variables are referenced with
+#     {{variables['name']}}
+# No literal secret is written into a flow.
+CONNECTIONS = (
+	(
+		TELEGRAM_CONNECTION,
+		TELEGRAM,
+		"0.9.4",
+		"Telegram: @em_erpbot",
+		os.environ["TG_BOT_TOKEN"],
+	),
+)
+
+VARIABLES = (
+	(ERP_VARIABLE, "token " + os.environ["ERP_TOKEN"]),
+	(WEBHOOK_VARIABLE, os.environ["WEBHOOK_SECRET"]),
+)
 
 REQUEST = "{{trigger['output'].body.request}}"
 TG_STATUS = "{{send_telegram['output'].status}}"
@@ -72,7 +97,7 @@ def http(name, display, url, body, failure=False):
 		{
 			"method": "POST",
 			"url": url,
-			"headers": dict(ERP_HEADERS),
+			"headers": {"Authorization": ERP_AUTH},
 			"queryParams": {},
 			"authType": "NONE",
 			"body_type": "json",
@@ -148,7 +173,7 @@ def webhook_trigger():
 				"authType": "header",
 				"authFields": {
 					"headerName": "X-Webhook-Secret",
-					"headerValue": os.environ["WEBHOOK_SECRET"],
+					"headerValue": WEBHOOK_AUTH,
 				},
 			},
 			"propertySettings": {},
@@ -225,25 +250,103 @@ class Flow:
 		return self
 
 
-def ensure_connection():
+def _secret_fingerprint(value):
+	import hashlib
+
+	return hashlib.sha256(value.encode()).hexdigest()
+
+
+def ensure_connection(external_id, piece_name, piece_version, display_name, value):
+	"""Create or rotate a SECRET_TEXT connection.
+
+	The value itself is stored by Activepieces; the flow only keeps
+	`{{connections['<external_id>']}}`. A SHA-256 fingerprint in metadata lets
+	the builder detect a rotated secret and replace the connection instead of
+	silently keeping the old value.
+	"""
 	status, data = ap_lib.call("GET", f"/app-connections?projectId={os.environ['AP_PROJECT']}&limit=100")
 	existing = (data or {}).get("data", data) if status == 200 else []
+	fingerprint = _secret_fingerprint(value)
 	for connection in existing or []:
-		if connection.get("externalId") == TELEGRAM_CONNECTION:
+		if connection.get("externalId") != external_id:
+			continue
+		metadata = connection.get("metadata") or {}
+		if metadata.get("secret_sha256") == fingerprint:
 			return connection["id"]
+		status, out = ap_lib.call("DELETE", f"/app-connections/{connection['id']}")
+		if status >= 400:
+			raise SystemExit(
+				f"connection {external_id}: delete old -> {status} {json.dumps(out)[:600]}"
+			)
+		break
 	payload = {
-		"externalId": TELEGRAM_CONNECTION,
-		"displayName": "Telegram: @em_erpbot",
-		"pieceName": TELEGRAM,
-		"pieceVersion": "0.9.4",
+		"externalId": external_id,
+		"displayName": display_name,
+		"pieceName": piece_name,
+		"pieceVersion": piece_version,
 		"projectId": os.environ["AP_PROJECT"],
 		"type": "SECRET_TEXT",
-		"value": {"type": "SECRET_TEXT", "secret_text": os.environ["TG_BOT_TOKEN"]},
+		"value": {"type": "SECRET_TEXT", "secret_text": value},
+		"metadata": {"secret_sha256": fingerprint},
 	}
 	status, out = ap_lib.call("POST", "/app-connections", payload)
 	if status >= 400:
-		raise SystemExit(f"telegram connection -> {status} {json.dumps(out)[:600]}")
+		raise SystemExit(f"connection {external_id}: create -> {status} {json.dumps(out)[:600]}")
 	return out["id"]
+
+
+def ensure_connections():
+	ids = {}
+	for external_id, piece_name, piece_version, display_name, value in CONNECTIONS:
+		ids[external_id] = ensure_connection(
+			external_id, piece_name, piece_version, display_name, value
+		)
+	return ids
+
+
+def ensure_variable(name, value):
+	"""Create or update an encrypted project variable.
+
+	Activepieces hides variable values on read (`value: null`), so the same
+	SHA-256 fingerprint approach as for connections detects rotation.
+	"""
+	status, data = ap_lib.call("GET", f"/variables?projectId={os.environ['AP_PROJECT']}")
+	existing = (data.get("data") if isinstance(data, dict) else data) if status == 200 else []
+	fingerprint = _secret_fingerprint(value)
+	for variable in existing or []:
+		if variable.get("name") != name:
+			continue
+		metadata = variable.get("metadata") or {}
+		if metadata.get("secret_sha256") == fingerprint:
+			return variable["id"]
+		status, out = ap_lib.call(
+			"POST",
+			f"/variables/{variable['id']}",
+			{"value": value, "metadata": {"secret_sha256": fingerprint}},
+		)
+		if status >= 400:
+			raise SystemExit(f"variable {name}: update -> {status} {json.dumps(out)[:600]}")
+		return variable["id"]
+	status, out = ap_lib.call(
+		"POST",
+		"/variables",
+		{
+			"projectId": os.environ["AP_PROJECT"],
+			"name": name,
+			"value": value,
+			"metadata": {"secret_sha256": fingerprint},
+		},
+	)
+	if status >= 400:
+		raise SystemExit(f"variable {name}: create -> {status} {json.dumps(out)[:600]}")
+	return out["id"]
+
+
+def ensure_variables():
+	ids = {}
+	for name, value in VARIABLES:
+		ids[name] = ensure_variable(name, value)
+	return ids
 
 
 def build_notification_flow():
@@ -437,7 +540,8 @@ def build_decision_flow():
 
 
 def main():
-	ensure_connection()
+	ensure_connections()
+	ensure_variables()
 	first = build_notification_flow()
 	second = build_decision_flow()
 

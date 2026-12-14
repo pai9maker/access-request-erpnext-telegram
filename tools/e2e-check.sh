@@ -23,9 +23,14 @@ echo "== public links"
 printf '  ERPNext       %s  ' "$ERP_URL"
 curl -s -m 20 -o /dev/null -w 'HTTP %{http_code}\n' "$ERP_URL/api/method/ping"
 printf '  Activepieces  %s  ' "$AP_URL"
+AP_OWNER_PASSWORD="${AP_OWNER_PASSWORD:-$(cat "$STATE/ap-owner-password.txt" 2>/dev/null || true)}"
 curl -s -m 20 -o /dev/null -w 'HTTP %{http_code}\n' -X POST \
   "$AP_URL/api/v1/authentication/sign-in" -H 'Content-Type: application/json' \
-  -d '{"email":"owner@example.com","password":"AccessDemo!2026"}'
+  -d "$(AP_OWNER_PASSWORD="$AP_OWNER_PASSWORD" python3 -c 'import json,os; print(json.dumps({"email":"owner@example.com","password":os.environ.get("AP_OWNER_PASSWORD","")}))')"
+
+echo "== activepieces secrets"
+"${SSH[@]}" 'cat > ~/apps/access-scripts/check_secrets.py' < "$DIR/activepieces/check_secrets.py"
+"${SSH[@]}" 'cd ~/apps/access-scripts && set -a && . ~/apps/access-demo.env && set +a && python3 check_secrets.py'
 
 echo "== business rules"
 "${SSH[@]}" 'cd ~/apps/frappe_docker && docker compose exec -T backend bench --site frontend execute access_requests.checks.run </dev/null 2>&1' \

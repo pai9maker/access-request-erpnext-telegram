@@ -294,12 +294,24 @@ Flow 2 не может вызвать `decide_access_request`; Telegram пока
 
 ### Как защищены интеграции?
 
-- webhook ERPNext → AP: заголовок `X-Webhook-Secret`;
+- webhook ERPNext → AP: заголовок `X-Webhook-Secret`, значение — project Variable
+  `webhook_secret` (в flow только `{{variables['webhook_secret']}}`);
 - Telegram → AP: секретный заголовок, который AP передаёт в `setWebhook`;
-- AP → ERPNext: токен сервисного пользователя `integration@example.com`;
+- AP → ERPNext: токен сервисного пользователя `integration@example.com`, значение —
+  project Variable `erp_token` (в flow только `{{variables['erp_token']}}`);
+- токен Telegram-бота — Connection `telegram-bot` (`{{connections['telegram-bot']}}`);
 - ERPNext → AP: URL и секрет в `site_config`, не в коде;
 - права: роли + row-level + User Permission;
 - запрет самосогласования и чужого чата.
+
+### Почему токены не все в Connections?
+
+`piece-http` и `piece-webhook` не поддерживают connection-auth: движок Activepieces
+разворачивает `{{connections[...]}}` только в поле `auth` шага. Поэтому их секреты лежат
+в зашифрованных project Variables (API не отдаёт значение), а Connection остаётся
+у Telegram, где auth поддерживается. Литералов в flow нет — это проверяет
+`activepieces/check_secrets.py` по API-экспорту. Если в продакшене нужен строго
+Connection-менеджер, можно поставить кастомный piece или прокси со своим auth.
 
 ### Что с аудитом?
 
